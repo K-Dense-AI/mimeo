@@ -388,18 +388,18 @@ def _merge_and_dedupe(sources: list[Source]) -> list[Source]:
 def _normalize_url(url: str) -> str:
     """Canonicalize a URL *for dedup purposes only* - never for fetching.
 
-    We lowercase, drop the trailing slash, and truncate at the first tracking
-    marker. The truncation is intentionally lossy: if a URL has legitimate
+    We lowercase, truncate at the first tracking marker, and then drop the
+    trailing slash. The truncation is intentionally lossy: if a URL has legitimate
     query params *after* a tracking marker they'll be lost, but that only
     affects the dedup key, not any URL we actually hit.
     """
     u = url.strip().lower()
-    if u.endswith("/"):
-        u = u[:-1]
     for marker in ("?utm_", "&utm_", "?ref=", "&ref=", "#"):
         idx = u.find(marker)
         if idx != -1:
             u = u[:idx]
+    if u.endswith("/"):
+        u = u[:-1]
     return u
 
 

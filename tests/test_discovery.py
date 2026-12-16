@@ -12,6 +12,7 @@ from mimeo.discovery import (
     BUCKETS,
     _guess_medium,
     _merge_and_dedupe,
+    _normalize_url,
     _rank_and_trim,
     _run_bucket,
     discover_sources,
@@ -70,6 +71,41 @@ def test_merge_fills_missing_title_and_date() -> None:
     merged = _merge_and_dedupe(sources)
     assert merged[0].title == "The Title"
     assert merged[0].publish_date == "2024-01-01"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.com/a",
+        "https://example.com/a/",
+        "https://example.com/a/?utm_source=x",
+        "https://example.com/a/#top",
+        "https://example.com/a/?ref=nl",
+        "https://example.com/a/?ref=nl#top",
+        "https://example.com/a?utm_source=x",
+        "  https://EXAMPLE.com/a/?utm_source=x  ",
+    ],
+)
+def test_normalize_url_ignores_trailing_slash_with_tracking(url: str) -> None:
+    assert _normalize_url(url) == "https://example.com/a"
+
+
+def test_normalize_url_root_variants_match() -> None:
+    expected = _normalize_url("https://example.com/")
+    assert _normalize_url("https://example.com/?utm_source=x") == expected
+    assert _normalize_url("https://example.com/#top") == expected
+    assert _normalize_url("https://example.com") == expected
+
+
+def test_merge_dedupes_trailing_slash_before_tracking_suffix() -> None:
+    sources = [
+        Source(id="a", url="https://example.com/a", bucket="essays"),
+        Source(id="b", url="https://example.com/a/?utm_source=x", bucket="essays"),
+        Source(id="c", url="https://example.com/a/#top", bucket="essays"),
+        Source(id="d", url="https://example.com/a/?ref=nl", bucket="essays"),
+    ]
+    merged = _merge_and_dedupe(sources)
+    assert [m.url for m in merged] == ["https://example.com/a"]
 
 
 # ---------------------------------------------------------------------------
